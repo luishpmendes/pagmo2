@@ -3,7 +3,7 @@
 Changelog
 =========
 
-2.21.0 (unreleased)
+2.20.1 (unreleased)
 -------------------
 
 New
@@ -23,6 +23,10 @@ New
 
 Fix
 ~~~
+
+- Fix monotonic basin hopping throwing "Cannot generate a random real if the lower bound is larger than the upper
+  bound" when the inner algorithm returns points outside the bounds
+  (`#163 <https://github.com/esa/pygmo2/issues/163>`__).
 
 - Fix the scout bee phase of :cpp:class:`~pagmo::bee_colony`, which did not update
   the fitness of the new food source used internally by the algorithm (so that the
