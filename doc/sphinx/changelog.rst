@@ -3,7 +3,7 @@
 Changelog
 =========
 
-2.21.0 (unreleased)
+2.20.1 (unreleased)
 -------------------
 
 New
@@ -11,6 +11,13 @@ New
 
 - Add the :cpp:func:`pagmo::hypervolume_ratio()`, :cpp:func:`pagmo::igd_plus()`
   and :cpp:func:`pagmo::normalized_igd_plus()` multi-objective performance metrics.
+
+Fix
+~~~
+
+- Fix monotonic basin hopping throwing "Cannot generate a random real if the lower bound is larger than the upper
+  bound" when the inner algorithm returns points outside the bounds
+  (`#163 <https://github.com/esa/pygmo2/issues/163>`__).
 
 2.20.0 (2026-09-24)
 --------------------
