@@ -3,7 +3,7 @@
 Changelog
 =========
 
-2.21.0 (unreleased)
+2.20.1 (unreleased)
 -------------------
 
 New
@@ -16,6 +16,13 @@ New
   are the centroids of the facets of the canonical simplex, interleaving the
   weights of the two subdivisions. The method is also available in
   :cpp:class:`pagmo::moead` and :cpp:class:`pagmo::moead_gen`.
+
+Fix
+~~~
+
+- Fix monotonic basin hopping throwing "Cannot generate a random real if the lower bound is larger than the upper
+  bound" when the inner algorithm returns points outside the bounds
+  (`#163 <https://github.com/esa/pygmo2/issues/163>`__).
 
 2.20.0 (2026-09-24)
 --------------------
