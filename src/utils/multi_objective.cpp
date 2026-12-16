@@ -77,28 +77,32 @@ void reksum(std::vector<std::vector<double>> &retval, const std::vector<pop_size
     }
 }
 
-// Generates n_w weights of dimension n_f by recursive barycentric subdivision of two simplices sharing the centroid
-// [1/n_f,1/n_f,...]: the canonical simplex, whose vertices are the canonical weights [1,0,0,...], [0,1,0,...], ...,
-// and, if n_f > 2, the complementary simplex, whose vertices [0,1/(n_f-1),...], [1/(n_f-1),0,...], ... are the
-// centroids of the facets of the canonical simplex (for n_f == 2 the two simplices coincide, and only the canonical
-// one is used).
-// The vertices of the canonical simplex are generated first, followed by those of the complementary simplex and by the
-// centroid. Each simplex visited is then split into n_f sub-simplices, the j-th one being obtained by replacing the
-// j-th vertex with the centroid. The sub-simplices of each of the two simplices are visited in FIFO order, and their
-// centroids are generated alternately (first from the canonical simplex, then from the complementary one) until n_w
-// weights are obtained.
-// The subdivision of the canonical simplex is the weight generator of Algorithm 1 in Cid, San Felice and Hokama,
-// "Uma Abordagem Multiobjetivo para o Problema do Escalonamento de Médicos", SBCAS 2023 (see decomposition_weights()
-// for the full reference). The paper leaves open the stopping criterion and the order in which the sub-simplices are
-// queued: here the generation stops after n_w weights, and the sub-simplices are queued in the order given above. The
-// complementary simplex and the interleaving of the two subdivisions are an extension of that method, not proposed in
+// Generates n_w weights of dimension n_f by recursive barycentric subdivision of the canonical simplex, whose vertices
+// are the canonical weights [1,0,0,...], [0,1,0,...], ..., and, if complementary is true and n_f > 2, of the
+// complementary simplex, whose vertices [0,1/(n_f-1),...], [1/(n_f-1),0,...], ... are the centroids of the facets of
+// the canonical simplex. The two simplices share the centroid [1/n_f,1/n_f,...] (for n_f == 2 they coincide, and only
+// the canonical one is used, whatever the value of complementary).
+// The vertices of the canonical simplex are generated first, followed by those of the complementary simplex (if used)
+// and by the centroid. Each simplex visited is then split into n_f sub-simplices, the j-th one being obtained by
+// replacing the j-th vertex with the centroid. The sub-simplices of each simplex are visited in FIFO order, and, if the
+// complementary simplex is used, the centroids are generated alternately (first from the canonical simplex, then from
+// the complementary one) until n_w weights are obtained.
+// The subdivision of the canonical simplex alone ("canonical barycentric" in decomposition_weights()) is the weight
+// generator of Algorithm 1 in Cid, San Felice and Hokama, "Uma Abordagem Multiobjetivo para o Problema do
+// Escalonamento de Médicos", SBCAS 2023 (see decomposition_weights() for the full reference). The paper leaves open
+// the stopping criterion and the order in which the sub-simplices are queued: here the generation stops after n_w
+// weights, and the sub-simplices are queued in the order given above. The complementary simplex and the interleaving
+// of the two subdivisions ("barycentric" in decomposition_weights()) are an extension of that method, not proposed in
 // the paper.
+// Since the canonical subdivision does not depend on the complementary one, the weights generated with complementary
+// set to false are exactly the canonical ones generated with complementary set to true, in the same order.
 // The weights are all distinct: within a subdivision, each centroid lies in the interior of its own sub-simplex, and
 // these interiors are disjoint. The complementary subdivision is the image of the canonical one under the map
 // x -> (1 - x) / (n_f - 1), and an exhaustive check in exact arithmetic found no weight shared by the two subdivisions
 // other than the centroid.
 // The caller must ensure that n_w >= n_f >= 2.
-std::vector<vector_double> barycentric_weights(vector_double::size_type n_f, vector_double::size_type n_w)
+std::vector<vector_double> barycentric_weights(vector_double::size_type n_f, vector_double::size_type n_w,
+                                               bool complementary)
 {
     std::vector<vector_double> retval;
     retval.reserve(n_w);
@@ -125,13 +129,13 @@ std::vector<vector_double> barycentric_weights(vector_double::size_type n_f, vec
             simplices.emplace(std::move(new_centroid), std::move(new_vertices));
         }
     };
-    // The vertices of the canonical simplex, i.e. the "corners" [1,0,0,...], [0,1,0,...], ..., and, if n_f > 2,
-    // those of the complementary simplex, i.e. [0,1/(n_f-1),1/(n_f-1),...], [1/(n_f-1),0,1/(n_f-1),...], ...
-    std::vector<std::vector<vector_double>> vertices(n_f > 2u ? 2u : 1u);
+    // The vertices of the canonical simplex, i.e. the "corners" [1,0,0,...], [0,1,0,...], ..., and, if complementary
+    // and n_f > 2, those of the complementary simplex, i.e. [0,1/(n_f-1),1/(n_f-1),...], [1/(n_f-1),0,...], ...
+    std::vector<std::vector<vector_double>> vertices(complementary && n_f > 2u ? 2u : 1u);
     for (decltype(n_f) i = 0u; i < n_f; ++i) {
         vertices[0].push_back(vector_double(n_f, 0.));
         vertices[0][i][i] = 1.;
-        if (n_f > 2u) {
+        if (vertices.size() > 1u) {
             vertices[1].push_back(vector_double(n_f, 1. / static_cast<double>(n_f - 1u)));
             vertices[1][i][i] = 0.;
         }

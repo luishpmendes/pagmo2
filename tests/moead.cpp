@@ -84,7 +84,8 @@ BOOST_AUTO_TEST_CASE(moead_algorithm_construction)
     // Wrong neighbours
     BOOST_CHECK_THROW((moead{10u, "grid", "tchebycheff", 1u, 1., 0.5, 20., 0.9, 2u, true, 23u}), std::invalid_argument);
     // All the weight generation methods are accepted
-    for (const auto &weight_generation : {"grid", "random", "low discrepancy", "barycentric"}) {
+    for (const auto &weight_generation :
+         {"grid", "random", "low discrepancy", "canonical barycentric", "barycentric"}) {
         BOOST_CHECK_NO_THROW((moead{10u, weight_generation, "tchebycheff", 20u, 1., 0.5, 20., 0.9, 2u, true, 23u}));
     }
 }
@@ -201,16 +202,17 @@ BOOST_AUTO_TEST_CASE(moead_evolve_test)
         pop5 = user_algo5.evolve(pop5);
         BOOST_CHECK(user_algo4.get_log() == user_algo5.get_log());
     }
-    // Same check with three objectives, where the complementary simplex is also subdivided
-    {
+    // Same check with three objectives, for both barycentric methods (only "barycentric" also subdivides the
+    // complementary simplex)
+    for (const auto &weight_generation : {"canonical barycentric", "barycentric"}) {
         problem prob3{dtlz{1u, 10u, 3u}};
         population pop4{prob3, 37u, 23u};
         population pop5{prob3, 37u, 23u};
-        moead user_algo4{10u, "barycentric", "tchebycheff", 20u, 1., 0.5, 20., 0.9, 2u, true, 23u};
+        moead user_algo4{10u, weight_generation, "tchebycheff", 20u, 1., 0.5, 20., 0.9, 2u, true, 23u};
         user_algo4.set_verbosity(1u);
         pop4 = user_algo4.evolve(pop4);
         BOOST_CHECK(user_algo4.get_log().size() > 0u);
-        moead user_algo5{10u, "barycentric", "tchebycheff", 20u, 1., 0.5, 20., 0.9, 2u, true, 23u};
+        moead user_algo5{10u, weight_generation, "tchebycheff", 20u, 1., 0.5, 20., 0.9, 2u, true, 23u};
         user_algo5.set_verbosity(1u);
         pop5 = user_algo5.evolve(pop5);
         BOOST_CHECK(user_algo4.get_log() == user_algo5.get_log());

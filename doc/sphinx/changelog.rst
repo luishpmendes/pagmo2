@@ -9,12 +9,14 @@ Changelog
 New
 ~~~
 
-- Add the ``"barycentric"`` weight generation method to
-  :cpp:func:`pagmo::decomposition_weights()`, which generates any number of
-  distinct weights by recursive barycentric subdivision of the canonical simplex
-  and, with three or more objectives, of the complementary simplex whose vertices
-  are the centroids of the facets of the canonical simplex, interleaving the
-  weights of the two subdivisions. The method is also available in
+- Add the ``"canonical barycentric"`` and ``"barycentric"`` weight generation
+  methods to :cpp:func:`pagmo::decomposition_weights()`, which deterministically
+  generate any number of distinct weights by recursive barycentric subdivision.
+  ``"canonical barycentric"`` subdivides only the canonical simplex, as in
+  Algorithm 1 of Cid et al. (SBCAS 2023). ``"barycentric"`` also subdivides the
+  complementary simplex, whose vertices are the centroids of the facets of the
+  canonical simplex, interleaving the weights of the two subdivisions. With two
+  objectives the two methods coincide. Both methods are also available in
   :cpp:class:`pagmo::moead` and :cpp:class:`pagmo::moead_gen`.
 
 Fix

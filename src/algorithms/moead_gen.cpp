@@ -63,10 +63,10 @@ moead_gen::moead_gen(unsigned gen, std::string weight_generation, std::string de
 {
     // Sanity checks
     if (m_weight_generation != "random" && m_weight_generation != "grid" && m_weight_generation != "low discrepancy"
-        && m_weight_generation != "barycentric") {
-        pagmo_throw(std::invalid_argument,
-                    "Weight generation method requested is '" + m_weight_generation
-                        + "', but only one of 'random', 'low discrepancy', 'grid', 'barycentric' is allowed");
+        && m_weight_generation != "canonical barycentric" && m_weight_generation != "barycentric") {
+        pagmo_throw(std::invalid_argument, "Weight generation method requested is '" + m_weight_generation
+                                               + "', but only one of 'random', 'low discrepancy', 'grid', "
+                                                 "'canonical barycentric', 'barycentric' is allowed");
     }
     if (m_decomposition != "tchebycheff" && m_decomposition != "weighted" && m_decomposition != "bi") {
         pagmo_throw(std::invalid_argument, "Weight generation method requested is '" + m_decomposition

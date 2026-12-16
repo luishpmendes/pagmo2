@@ -35,6 +35,7 @@ see https://www.gnu.org/licenses/. */
 #include <numeric>
 #include <random>
 #include <stdexcept>
+#include <string>
 #include <tuple>
 
 #include <pagmo/io.hpp>
@@ -328,6 +329,22 @@ void check_weights(const std::vector<std::vector<double>> &win, vector_double::s
     }
 }
 
+// Checks that the weights match the expected ones, zeros exactly and the other components up to rounding
+void check_known_weights(const std::vector<vector_double> &ws, const std::vector<vector_double> &res)
+{
+    BOOST_CHECK_EQUAL(ws.size(), res.size());
+    for (decltype(ws.size()) i = 0u; i < ws.size() && i < res.size(); ++i) {
+        BOOST_CHECK_EQUAL(ws[i].size(), res[i].size());
+        for (decltype(ws[i].size()) j = 0u; j < ws[i].size() && j < res[i].size(); ++j) {
+            if (res[i][j] == 0.) {
+                BOOST_CHECK_EQUAL(ws[i][j], 0.);
+            } else {
+                BOOST_CHECK_CLOSE(ws[i][j], res[i][j], 1e-8);
+            }
+        }
+    }
+}
+
 BOOST_AUTO_TEST_CASE(decomposition_weights_test)
 {
     std::mt19937 r_engine(23u);
@@ -335,11 +352,15 @@ BOOST_AUTO_TEST_CASE(decomposition_weights_test)
     // At least 2 objectives are needed
     BOOST_CHECK_THROW(decomposition_weights(1u, 5u, "grid", r_engine), std::invalid_argument);
     BOOST_CHECK_THROW(decomposition_weights(1u, 5u, "barycentric", r_engine), std::invalid_argument);
-    // The weight generation method must be one of 'grid', 'random', 'low discrepancy', 'barycentric'
+    BOOST_CHECK_THROW(decomposition_weights(1u, 5u, "canonical barycentric", r_engine), std::invalid_argument);
+    // The weight generation method must be one of 'grid', 'random', 'low discrepancy', 'canonical barycentric',
+    // 'barycentric'
     BOOST_CHECK_THROW(decomposition_weights(2u, 5u, "grod", r_engine), std::invalid_argument);
+    BOOST_CHECK_THROW(decomposition_weights(2u, 5u, "canonical", r_engine), std::invalid_argument);
     // The number of weights are smaller than the number of objectives
     BOOST_CHECK_THROW(decomposition_weights(10u, 5u, "grid", r_engine), std::invalid_argument);
     BOOST_CHECK_THROW(decomposition_weights(10u, 5u, "barycentric", r_engine), std::invalid_argument);
+    BOOST_CHECK_THROW(decomposition_weights(10u, 5u, "canonical barycentric", r_engine), std::invalid_argument);
     // The number of weights is not compatible with 'grid'
     BOOST_CHECK_THROW(decomposition_weights(4u, 31u, "grid", r_engine), std::invalid_argument);
 
@@ -404,6 +425,22 @@ BOOST_AUTO_TEST_CASE(decomposition_weights_test)
         auto ws = decomposition_weights(5u, 25u, "barycentric", r_engine);
         check_weights(ws, 5u);
     }
+    {
+        auto ws = decomposition_weights(3u, 3u, "canonical barycentric", r_engine);
+        check_weights(ws, 3u);
+    }
+    {
+        auto ws = decomposition_weights(3u, 4u, "canonical barycentric", r_engine);
+        check_weights(ws, 3u);
+    }
+    {
+        auto ws = decomposition_weights(2u, 4u, "canonical barycentric", r_engine);
+        check_weights(ws, 2u);
+    }
+    {
+        auto ws = decomposition_weights(5u, 25u, "canonical barycentric", r_engine);
+        check_weights(ws, 5u);
+    }
 }
 
 BOOST_AUTO_TEST_CASE(decomposition_weights_barycentric_test)
@@ -436,18 +473,7 @@ BOOST_AUTO_TEST_CASE(decomposition_weights_barycentric_test)
                                           {13. / 27., 7. / 27., 7. / 27.},
                                           {4. / 27., 7. / 27., 16. / 27.},
                                           {23. / 54., 10. / 27., 11. / 54.}};
-        auto ws = decomposition_weights(3u, 17u, "barycentric", r_engine);
-        BOOST_CHECK_EQUAL(ws.size(), res.size());
-        for (decltype(ws.size()) i = 0u; i < ws.size(); ++i) {
-            BOOST_CHECK_EQUAL(ws[i].size(), res[i].size());
-            for (decltype(ws[i].size()) j = 0u; j < ws[i].size(); ++j) {
-                if (res[i][j] == 0.) {
-                    BOOST_CHECK_EQUAL(ws[i][j], 0.);
-                } else {
-                    BOOST_CHECK_CLOSE(ws[i][j], res[i][j], 1e-8);
-                }
-            }
-        }
+        check_known_weights(decomposition_weights(3u, 17u, "barycentric", r_engine), res);
     }
     // Exactly n_w distinct weights are generated, on the simplex, starting with the canonical weights, followed (if
     // n_f > 2) by the vertices of the complementary simplex and by the centroid
@@ -492,6 +518,83 @@ BOOST_AUTO_TEST_CASE(decomposition_weights_barycentric_test)
         std::mt19937 r_engine1(1u), r_engine2(2u);
         BOOST_CHECK(decomposition_weights(4u, 31u, "barycentric", r_engine1)
                     == decomposition_weights(4u, 31u, "barycentric", r_engine2));
+    }
+}
+
+BOOST_AUTO_TEST_CASE(decomposition_weights_canonical_barycentric_test)
+{
+    std::mt19937 r_engine(23u);
+    // Known case in three dimensions: canonical weights first, then the centroid, then the centroids of the
+    // sub-simplices of the canonical simplex in breadth-first order (two complete levels)
+    {
+        std::vector<vector_double> res = {{1., 0., 0.},
+                                          {0., 1., 0.},
+                                          {0., 0., 1.},
+                                          {1. / 3., 1. / 3., 1. / 3.},
+                                          {1. / 9., 4. / 9., 4. / 9.},
+                                          {4. / 9., 1. / 9., 4. / 9.},
+                                          {4. / 9., 4. / 9., 1. / 9.},
+                                          {1. / 27., 13. / 27., 13. / 27.},
+                                          {4. / 27., 7. / 27., 16. / 27.},
+                                          {4. / 27., 16. / 27., 7. / 27.},
+                                          {13. / 27., 1. / 27., 13. / 27.},
+                                          {7. / 27., 4. / 27., 16. / 27.},
+                                          {16. / 27., 4. / 27., 7. / 27.},
+                                          {13. / 27., 13. / 27., 1. / 27.},
+                                          {7. / 27., 16. / 27., 4. / 27.},
+                                          {16. / 27., 7. / 27., 4. / 27.}};
+        check_known_weights(decomposition_weights(3u, 16u, "canonical barycentric", r_engine), res);
+    }
+    // In two dimensions the canonical and complementary simplices coincide, hence so do the two methods
+    for (auto n_w = 2u; n_w <= 200u; ++n_w) {
+        BOOST_CHECK(decomposition_weights(2u, n_w, "canonical barycentric", r_engine)
+                    == decomposition_weights(2u, n_w, "barycentric", r_engine));
+    }
+    // Exactly n_w distinct weights are generated, on the simplex, starting with the canonical weights, followed by
+    // the centroid
+    for (auto n_f : {2u, 3u, 4u, 7u}) {
+        for (auto n_w : {n_f, n_f + 1u, n_f + 2u, 2u * n_f + 1u, 31u, 200u, 1000u}) {
+            auto ws = decomposition_weights(n_f, n_w, "canonical barycentric", r_engine);
+            BOOST_CHECK_EQUAL(ws.size(), n_w);
+            check_weights(ws, n_f);
+            for (decltype(n_f) i = 0u; i < n_f; ++i) {
+                vector_double canonical(n_f, 0.);
+                canonical[i] = 1.;
+                BOOST_CHECK(ws[i] == canonical);
+            }
+            if (n_w > n_f) {
+                BOOST_CHECK(ws[n_f] == vector_double(n_f, 1. / n_f));
+            }
+            for (const auto &lambda : ws) {
+                BOOST_CHECK(std::all_of(lambda.begin(), lambda.end(), [](double l) { return l >= 0. && l <= 1.; }));
+            }
+            std::sort(ws.begin(), ws.end());
+            BOOST_CHECK(std::adjacent_find(ws.begin(), ws.end()) == ws.end());
+        }
+    }
+    // The barycentric method interleaves the canonical barycentric weights with those of the complementary simplex:
+    // dropping the vertices of the complementary simplex and every other weight after the centroid gives back exactly
+    // the canonical barycentric weights
+    for (auto n_f : {3u, 4u, 7u}) {
+        const auto ws = decomposition_weights(n_f, 200u, "barycentric", r_engine);
+        std::vector<vector_double> canonical_part(ws.begin(), ws.begin() + n_f);
+        for (auto i = 2u * n_f; i < ws.size(); i += (i == 2u * n_f) ? 1u : 2u) {
+            canonical_part.push_back(ws[i]);
+        }
+        BOOST_CHECK(decomposition_weights(n_f, canonical_part.size(), "canonical barycentric", r_engine)
+                    == canonical_part);
+    }
+    // For both methods the ordering is deterministic: requesting fewer weights gives a prefix of the weights obtained
+    // requesting more, whatever the random engine
+    for (const std::string method : {"canonical barycentric", "barycentric"}) {
+        for (auto n_f : {2u, 3u, 5u}) {
+            std::mt19937 r_engine1(1u), r_engine2(2u);
+            const auto all = decomposition_weights(n_f, 300u, method, r_engine1);
+            for (auto n_w = n_f; n_w < 300u; ++n_w) {
+                const auto ws = decomposition_weights(n_f, n_w, method, r_engine2);
+                BOOST_CHECK(std::equal(ws.begin(), ws.end(), all.begin()));
+            }
+        }
     }
 }
 
